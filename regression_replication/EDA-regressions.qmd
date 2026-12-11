@@ -7,6 +7,7 @@ format:
         \usepackage{booktabs}
         \usepackage{threeparttable}
         \usepackage{caption}
+        \usepackage{makecell}
 ---
 
 **To what extent did state policies ending prison gerrymandering affect Democratic vote share in U.S. House of Representatives races, comparing policy-adopting and non-adopting states from 2000 to 2024?**
@@ -337,7 +338,7 @@ tab <- att_tab |>
                      "Maryland (2012 cohort)" = 3,
                      "CA, CO, NJ, VA, WA (2022 cohort)" = 3)) |>
   footnote(
-    general = "Each estimate is ATT(g,t) from the Callaway and Sant'Anna (2021) estimator: the change in average Democratic vote share for adoption cohort g in election t, relative to not-yet-treated states. Bold estimates are post-adoption. The pooled ATT is a simple weighted average of all post-adoption group-time effects, reported as estimate (SE) [95\\\\% CI]. Standard errors clustered by state; 95\\\\% simultaneous confidence bands; * signifies the band excludes zero.",
+    general = "Each estimate is ATT(g,t) from the Callaway and Sant'Anna (2021) estimator: the change in average Democratic vote share for adoption cohort g in election t, relative to not-yet-treated states. Bold estimates are post-adoption. The pooled ATT is a simple weighted average of all post-adoption group-time effects. Standard errors clustered by state; 95\\\\% simultaneous confidence bands; * signifies the band excludes zero.",
     general_title = "Notes:", threeparttable = TRUE,
     footnote_as_chunk = TRUE, escape = FALSE
   ) |>
@@ -532,100 +533,120 @@ shares |>
 
 incarc_pop_2010_block <- st_read("data/PRISONPOP_US_GQ_block10_4_21_11/_US_GQ_block10.shp")
 
-# only keep cols of interest, non DC states
-incarc_pop_2010_block <- incarc_pop_2010_block |>
-  filter(STATE != "11") |> # exclude DC
-  #  #QGIC = pop in institutionalized group quarters,  correctional facilities
-  select(STATE, CD, QGIC, POP, MINORITY18) |>
-  group_by(STATE, CD) |> # flatten the numbers to the CD level
-  summarise(across(c(QGIC, POP, MINORITY18), \(x) sum(x, na.rm = TRUE)), .groups = "drop") |>
-  mutate(
-    STATE = as.numeric(STATE),
-    CD = as.numeric(CD),
-    pct_incarc = round(QGIC/POP, 3)) # calculate share of district incarcerated
+# heterogeneity analysis
 
-# using mean instead of median to diff between truly high/extreme levels of incarceration 
+fmt <- function(x) ifelse(is.na(x), "", gsub("-", "$-$", sprintf("%.4f", x)))  # proper minus signs
+
+# flatten 2010 blocks to the CD level, excl. DC
+# QGIC = pop in institutionalized group quarters, correctional facilities
+incarc_pop_2010_block <- st_read("data/PRISONPOP_US_GQ_block10_4_21_11/_US_GQ_block10.shp", quiet = TRUE) |>
+  st_drop_geometry() |>
+  filter(STATE != "11") |>
+  group_by(STATE, CD) |>
+  summarise(across(c(QGIC, POP, MINORITY18), \(x) sum(x, na.rm = TRUE)), .groups = "drop") |>
+  mutate(STATE = as.numeric(STATE),
+         CD = as.numeric(CD),
+         pct_incarc = round(QGIC / POP, 3))  # share of district incarcerated
+
+# mean (not median) to separate truly high/extreme levels of incarceration
 incarc_threshold <- incarc_pop_2010_block |>
   filter(STATE %in% c(6, 51, 8, 34, 24, 53)) |>
   pull(pct_incarc) |>
   mean(na.rm = TRUE)
 
-# separate treatment panel by HI and LO
-incarc_treatment_panel <- panel_data |>
-  filter(G != 0) |>
-  left_join(
-    incarc_pop_2010_block, 
-    by = c("state_fips" = "STATE", 
-           "district" = "CD")
-  ) |>
-  filter(!is.na(pct_incarc)) |> # drop the rows w/ district apportioned after 2010
-  mutate(incarc_level = if_else(pct_incarc >= incarc_threshold, 1, 0)) # HI=1, LO=0
-
-
-# join HIGH with control
-control_hetero_panel <- panel_data |> 
-  filter(G == 0) |>
-  left_join(incarc_pop_2010_block,
-            by = c("state_fips" = "STATE", "district" = "CD")) |>
-  filter(!is.na(pct_incarc)) |>
+# classify treated and control districts by the same cutoff; HI = 1, LO = 0
+# inner_join drops districts apportioned after 2010
+hetero_panel <- panel_data |>
+  inner_join(incarc_pop_2010_block, by = c("state_fips" = "STATE", "district" = "CD")) |>
   mutate(incarc_level = if_else(pct_incarc >= incarc_threshold, 1, 0))
 
-panel_high <- bind_rows(incarc_treatment_panel, control_hetero_panel) |>
-  filter(incarc_level == 1) |>
-  select(all_of(names(panel_data)))
-
-# join LOW with control
-panel_low <- bind_rows(incarc_treatment_panel, control_hetero_panel) |>
-  filter(incarc_level == 0) |>
-  select(all_of(names(panel_data)))
+panel_high <- hetero_panel |> filter(incarc_level == 1) |> select(all_of(names(panel_data)))
+panel_low  <- hetero_panel |> filter(incarc_level == 0) |> select(all_of(names(panel_data)))
 
 # run separate did
-set.seed(2026)
-att_high <- att_gt(
-  yname = "Y_DemVoteShare",
-  tname = "year",
-  idname = "id",
-  gname = "G",
-  xformla = ~1, 
-  data = panel_high,
-  control_group = "notyettreated",
-  base_period = "varying",
-  est_method = "dr", #doubly robust - default
-  allow_unbalanced_panel = TRUE,
-  anticipation = 1,
-  panel = FALSE,
-  clustervars = "state_fips"
+run_did <- function(d) {
+  set.seed(2026)
+  att_gt(yname = "Y_DemVoteShare", tname = "year", idname = "id", gname = "G",
+         xformla = ~1, data = d, control_group = "notyettreated",
+         base_period = "varying", est_method = "dr",  # doubly robust
+         allow_unbalanced_panel = TRUE, anticipation = 1,
+         panel = FALSE, clustervars = "state_fips")
+}
+
+att_high <- run_did(panel_high)
+att_low  <- run_did(panel_low)
+
+agg_simple_high <- aggte(att_high, type = "simple",  na.rm = TRUE)
+agg_simple_low  <- aggte(att_low,  type = "simple",  na.rm = TRUE)
+dyn_high        <- aggte(att_high, type = "dynamic", na.rm = TRUE)
+dyn_low         <- aggte(att_low,  type = "dynamic", na.rm = TRUE)
+
+# table 1: pooled ATT by incarceration level
+het_col <- function(agg) {
+  att <- agg$overall.att; se <- agg$overall.se
+  lo <- att - 1.96 * se; hi <- att + 1.96 * se
+  c(paste0(fmt(att), if (lo > 0 | hi < 0) "*" else ""),
+    paste0("(", fmt(se), ")"),
+    paste0("[", fmt(lo), ", ", fmt(hi), "]"),
+    "Not yet treated")
+}
+
+het_tab <- tibble(
+  term = c("ATT", "", "95\\% confidence interval", "Comparison group"),
+  high = het_col(agg_simple_high),
+  low  = het_col(agg_simple_low)
 )
 
-set.seed(2026)
-att_low <- att_gt(
-  yname = "Y_DemVoteShare",
-  tname = "year",
-  idname = "id",
-  gname = "G",
-  xformla = ~1, # no covariates for now, but can add ~ redistricted, etc later
-  data = panel_low,
-  control_group = "notyettreated",
-  base_period = "varying",
-  est_method = "dr", #doubly robust - default
-  allow_unbalanced_panel = TRUE,
-  anticipation = 1,
-  panel = FALSE,
-  clustervars = "state_fips"
-) 
+tab_het <- het_tab |>
+  kbl(format = "latex", booktabs = TRUE, escape = FALSE,
+      col.names = c("", "\\makecell{High incarceration\\\\(share)}",
+                    "\\makecell{Low incarceration\\\\(share)}"),
+      align = "lcc") |>
+  row_spec(3, extra_latex_after = "\\midrule") |>
+  footnote(
+    general = "Estimates from the Callaway and Sant'Anna (2021) estimator, aggregated as a simple weighted average of group-time effects. Treated districts are classified as high incarceration if their share of residents in correctional facilities (2010 Census) is at or above the mean among treated-state districts, and low otherwise. The average change in Democratic vote share for cohort $g$ in election $t$ is estimated separately for each group, relative to not-yet-treated districts. * confidence interval excludes zero.",
+    general_title = "Notes:", threeparttable = TRUE,
+    footnote_as_chunk = TRUE, escape = FALSE) |>
+  kable_styling(latex_options = "hold_position", font_size = 10)
 
-agg_simple_high <- aggte(att_high, type = "simple", na.rm = TRUE )   
-summary(agg_simple_high)
+# table 2: event study by incarceration level
+es_cols <- function(agg) {
+  bind_rows(
+    tibble(e = agg$egt, att = agg$att.egt, se = agg$se.egt, cv = agg$crit.val.egt),  # simultaneous bands
+    tibble(e = NA_real_, att = agg$overall.att, se = agg$overall.se, cv = 1.96)      # overall: pointwise
+  ) |>
+    mutate(lo = att - cv * se, hi = att + cv * se,
+           ATT  = paste0(fmt(att), if_else(lo > 0 | hi < 0, "*", "", missing = "")),
+           ATT  = if_else(!is.na(e) & e >= 0, paste0("\\textbf{", ATT, "}"), ATT),
+           SE   = paste0("(", fmt(se), ")"),
+           band = paste0("[", fmt(lo), ", ", fmt(hi), "]")) |>
+    select(e, ATT, SE, band)
+}
 
-agg_simple_low <- aggte(att_low, type = "simple", na.rm = TRUE )   
-summary(agg_simple_low)
+es_tab <- full_join(es_cols(dyn_high), es_cols(dyn_low), by = "e", suffix = c("_h", "_l")) |>
+  arrange(is.na(e), e)
 
-summary(aggte(att_high, type = "dynamic", na.rm = TRUE))
-summary(aggte(att_low,  type = "dynamic", na.rm = TRUE))
+last_pre <- max(which(es_tab$e < 0))  # row before event time 0
+n_rows   <- nrow(es_tab)
+
+tab_es <- es_tab |>
+  mutate(e = if_else(is.na(e), "Overall", gsub("-", "$-$", as.character(e)))) |>
+  kbl(format = "latex", booktabs = TRUE, escape = FALSE,
+      col.names = c("Event time", rep(c("ATT", "SE", "95\\% band"), 2)),
+      align = "ccccccc") |>
+  add_header_above(c(" " = 1, "High incarceration" = 3, "Low incarceration" = 3)) |>
+  row_spec(last_pre,   extra_latex_after = "\\midrule") |>
+  row_spec(n_rows - 1, extra_latex_after = "\\midrule") |>
+  footnote(
+    general = "Event-study (dynamic) aggregation of group-time effects from the Callaway and Sant'Anna (2021) estimator, estimated separately for high- and low-incarceration treated districts relative to not-yet-treated districts. Event time is years relative to the first post-adoption election; bold estimates are post-adoption. Outcome is Democratic vote share. Standard errors clustered by state. Bands are 95\\\\% simultaneous confidence bands; overall rows report the average of post-adoption effects with a 95\\\\% pointwise confidence interval. * band or interval excludes zero.",
+    general_title = "Notes:", threeparttable = TRUE,
+    footnote_as_chunk = TRUE, escape = FALSE) |>
+  kable_styling(latex_options = "hold_position", font_size = 10)
+
+knitr::asis_output(paste(tab_het, tab_es, sep = "\n\n"))
+
 
 ```
-
-
 
 \begin{table}[htbp]
 \centering
@@ -656,7 +677,7 @@ HD 112 & $+5.32$ & $+94$ \\
 \end{tabular}
 \begin{tablenotes}
 \footnotesize
-\item \textit{Notes:} District boundaries are the enacted 2022 Mississippi House plan, held fixed. Deviation is (district population $-$ ideal) / ideal, where ideal is the state total divided by 122, with incarcerated people counted at their booking addresses (Kramer and Wilson, 2017). All 122 districts are within $\pm$5\% when incarcerated people are counted at prison facilities. Population change is the home-count population minus the prison-count population.
+\item \textit{Notes:} District boundaries are the enacted 2022 Mississippi House plan, held fixed. Deviation is (district population $-$ ideal) / ideal. Ideal is the state population total divided by 122, with incarcerated people counted at their sentencing addresses. All 122 districts are within $\pm$5\% when incarcerated people are counted at prison facilities.
 \end{tablenotes}
 \end{threeparttable}
 \end{table}

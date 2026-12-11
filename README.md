@@ -2,16 +2,24 @@
 
 # Duke Public Policy Honors Thesis
 
+
 Code to replicate the analysis and findings from my public policy honors thesis, **"Who Counts? Evaluating the Representational Implications of Prison Gerrymandering Reform across the United States."**
 
 The thesis has two parts, each with its own folder:
 
 | Part | Folder | What it produces |
 |------------------------|------------------------|------------------------|
+<<<<<<< HEAD
 | 1\. Effect of prison gerrymandering reform on U.S. House elections | [`regression_replication/`](regression_replication/) | Staggered difference-in-differences (Callaway & Sant'Anna) estimates, event study, heterogeneity by incarceration level |
 | 2\. Mississippi state House simulation | [`ms_simulation_replication/`](ms_simulation_replication/) | Districts pushed outside the ±5% population limit, incarceration/reallocation map, majority-Black district ensembles |
 
 > **The Mississippi counterfactual population data is confidential and is not included in this repository.** This block-level file that reassigns incarcerated people in Mississippi back to their home (sentencing/booking) address was provided to me by Kramer, Remster, and Wilson of Villanova University and cannot be shared. Every step of the Mississippi simulation depends on it, so Part 2 cannot be run without obtaining the file directly from the authors. Part 1 (the regressions) uses only public data and can be fully replicated.
+=======
+| 1\. Effect of prison gerrymandering reform on U.S. House elections (Rproj, use RStudio) | [`regression_replication/`](regression_replication/) | Staggered difference-in-differences (Callaway & Sant'Anna) estimates, event study, heterogeneity by incarceration level |
+| 2\. Mississippi state House simulation (In Python, reproduce with Python virtual env) | [`ms_simulation_replication/`](ms_simulation_replication/) | Districts pushed outside the ±5% population limit, incarceration/reallocation map, majority-Black district ensembles |
+
+> Note: The Mississippi counterfactual population data is confidential and is not included in this repository. This block-level file that reassigns incarcerated people in Mississippi back to their home (sentencing/booking) address was provided to me by Kramer, Remster, and Wilson of Villanova University and cannot be shared. Part 2 cannot be run without obtaining the file directly from the authors. Part 1 (the regressions) uses only public data and can be fully replicated.
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
 
 ------------------------------------------------------------------------
 
@@ -46,22 +54,36 @@ The thesis has two parts, each with its own folder:
 
 All code is in [`regression_replication/EDA-regressions.qmd`](regression_replication/EDA-regressions.qmd). It does the following:
 
+<<<<<<< HEAD
 1.  **Cleans U.S. House general election returns** (MIT Election Data and Science Lab, 1976–2024), restricting to **2000–2024** and dropping D.C.
+=======
+1.  **Cleans U.S. House general election returns** (MIT Election Data and Science Lab, 1976–2024), restricting to 2000–2024 and dropping D.C.
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
 2.  **Builds the two party Democratic vote share outcome variable**: Races won by a third party are dropped. Placeholder "candidates" from ranked-choice reporting (write-ins, blanks, over/under votes, etc.) are removed. Uncontested races are imputed with the 75/25 rule.
 3.  **Defines treatment by the first election after each state ended prison gerrymandering:**
     - Maryland: 2012
     - California, Colorado, New Jersey, Virginia, Washington: 2022
     - Controls are not-yet-treated states.
+<<<<<<< HEAD
 4.  **Estimates the main model with the Callaway & Sant'Anna (2021) staggered DiD estimator**:
 5.  **Descriptive prison/population analysis**:
+=======
+4.  **Estimates the main model with the Callaway & Sant'Anna (2021) staggered DiD estimator**
+5.  **Descriptive prison/population analysis**
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
     - prisons per congressional district vs. district population
     - share of residents vs. prisons by urban/rural county type.
 6.  **Heterogeneity analysis** using the Prison Policy Initiative's cleaned 2010 Census Advance Group Quarters block file:
 
 ### Before running the code:
 
+<<<<<<< HEAD
 - Install the relevant R packages that are loaded in the `.qmd` file but not in your own environment.
 - Get a free Census API key to replicate the descriptive prison-vs-population plot. Request one at <https://api.census.gov/data/key_signup.html>, then set it as an environment variable before running.
+=======
+- Install the relevant R packages that are loaded in the `.qmd` file but not in your environment.
+- Get a free Census API key to replicate the descriptive prison-vs-population plot. Request one at <https://api.census.gov/data/key_signup.html>, and set it as an environment variable before running.
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
 
 ### Steps
 
@@ -73,6 +95,7 @@ All code is in [`regression_replication/EDA-regressions.qmd`](regression_replica
 
 4.  Render the document
 
+<<<<<<< HEAD
 ### Outputs
 
 - Before/after histograms of Democratic vote share for each treated state
@@ -83,6 +106,8 @@ All code is in [`regression_replication/EDA-regressions.qmd`](regression_replica
 
 ------------------------------------------------------------------------
 
+=======
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
 ## Part 2: Mississippi simulation findings (Python)
 
 > This part requires the confidential file `data/ms_prison_adjusted_population/Mississippi_block_returning_data.csv`, which is not in this repository.
@@ -112,11 +137,19 @@ All settings (number of districts, tolerance, steps, burn-in, column names, file
     ``` bash
     cd ms_simulation_replication
     python -m venv .venv
+<<<<<<< HEAD
     source .venv/bin/activate        # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
     ```
 
 2.  Put the confidential counterfactual file at:
+=======
+    source .venv/bin/activate     
+    pip install -r requirements.txt
+    ```
+
+2.  Route the confidential counterfactual file at:
+>>>>>>> ac7655c (adding Ai declaration and editing latex tables)
 
     ```         
     ms_simulation_replication/data/ms_prison_adjusted_population/Mississippi_block_returning_data.csv
