@@ -44,11 +44,11 @@ The thesis has two parts, each with its own folder:
 
 All code is in [`regression_replication/EDA-regressions.qmd`](regression_replication/EDA-regressions.qmd). It does the following:
 
-1.  **Cleans U.S. House general election returns** (MIT Election Data and Science Lab, 1976–2024), restricting to **2000–2024** and dropping D.C.
+1.  **Cleans U.S. House general election returns** (MIT Election Data and Science Lab, 1976–2024), restricting to 2000–2024 and dropping D.C.
 
 2.  **Cleans U.S. House general election returns** (MIT Election Data and Science Lab, 1976–2024), restricting to 2000–2024 and dropping D.C.
 
-3.  **Builds the two party Democratic vote share outcome variable**: Races won by a third party are dropped. Placeholder "candidates" from ranked-choice reporting (write-ins, blanks, over/under votes, etc.) are removed. Uncontested races are imputed with the 75/25 rule.
+3.  **Builds the two party Democratic vote share outcome variable**: Races won by a third party are dropped. Uncontested races are imputed with the 75/25 rule.
 
 4.  **Defines treatment by the first election after each state ended prison gerrymandering:**
 
@@ -63,7 +63,7 @@ All code is in [`regression_replication/EDA-regressions.qmd`](regression_replica
     - prisons per congressional district vs. district population
     - share of residents vs. prisons by urban/rural county type.
 
-7.  **Heterogeneity analysis** using the Prison Policy Initiative's cleaned 2010 Census Advance Group Quarters block file
+7.  **Heterogeneity analysis** to separate prison gerrymandering effect by district incarceration level
 
 ### Before running the code:
 
@@ -80,13 +80,6 @@ All code is in [`regression_replication/EDA-regressions.qmd`](regression_replica
 
 4.  Render the document
 
-### Outputs
-
-- Before/after histograms of Democratic vote share for each treated state
-- Group-time ATT table with pooled ATT
-- Event study plots (pooled and by adoption cohort)
-- Prison/population descriptive plots
-- Printed summaries of the simple and dynamic ATTs for the high- and low-incarceration panels
 
 ## Part 2: Mississippi simulation findings (Python)
 
@@ -153,7 +146,7 @@ All settings (number of districts, tolerance, steps, burn-in, column names, file
 **Confidential, not included:**
 
 - Counterfactual Mississippi census block population counts with incarcerated people reassigned to sentencing area developed by Dr. Kramer, Dr. Remster, and Denise Wilson of Villanova University.
-  - Remster, B., & Kramer, R. (2018). SHIFTING POWER: The Impact of Incarceration on Political Representation. Du Bois Review: Social Science Research on Race, 15(2), 417–439. <doi:10.1017/S1742058X18000206>
+  - Used in Remster, B., & Kramer, R. (2018). SHIFTING POWER: The Impact of Incarceration on Political Representation. Du Bois Review: Social Science Research on Race, 15(2), 417–439. <doi:10.1017/S1742058X18000206>
 
 **Regression Model:**
 
@@ -161,4 +154,4 @@ All settings (number of districts, tolerance, steps, burn-in, column names, file
 
 ## AI Declaration
 
-- AI was used to debug regression and simulation analysis code. It also aided in generating code for formatting LaTeX tables. I reviewed all code before interpreting findings and using it in my thesis.
+- AI was used to debug regression and simulation analysis code. It was also used to generate the code for formatting the LaTeX tables. I reviewed all code before interpreting findings and using them in my thesis.
